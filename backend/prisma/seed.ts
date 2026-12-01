@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, TaskPriority, TaskStatus } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -63,7 +63,14 @@ async function main(): Promise<void> {
 
   const [aarav, priya, marcus, elena, liam] = members;
 
-  const tasksData = [
+  const tasksData: Array<{
+    title: string;
+    description: string;
+    status: TaskStatus;
+    priority: TaskPriority;
+    dueDate: Date | null;
+    assigneeId: string | null;
+  }> = [
     {
       title: 'Design REST API contract & OpenAPI spec',
       description:

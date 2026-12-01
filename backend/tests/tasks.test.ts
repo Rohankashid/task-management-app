@@ -162,6 +162,31 @@ describe('Tasks API (/api/tasks)', () => {
     expect(overdueRes.status).toBe(200);
     expect(overdueRes.body.data).toHaveLength(1);
     expect(overdueRes.body.data[0].title).toBe('Auth middleware refactor');
+
+    // Filter non-overdue (includes future, null dueDate, and completed)
+    const nonOverdueRes = await request(app).get('/api/tasks?overdue=false');
+    expect(nonOverdueRes.status).toBe(200);
+    expect(nonOverdueRes.body.data).toHaveLength(3);
+
+    // Semantic priority sort (URGENT -> HIGH -> MEDIUM -> LOW)
+    const priorityDesc = await request(app).get('/api/tasks?sortBy=priority&sortOrder=desc');
+    expect(priorityDesc.status).toBe(200);
+    expect(priorityDesc.body.data.map((t: { priority: string }) => t.priority)).toEqual([
+      'URGENT',
+      'HIGH',
+      'MEDIUM',
+      'LOW',
+    ]);
+  });
+
+  it('returns 400 INVALID_JSON on malformed JSON payload', async () => {
+    const res = await request(app)
+      .post('/api/tasks')
+      .set('Content-Type', 'application/json')
+      .send('{"title": "broken"');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_JSON');
   });
 
   it('returns accurate dashboard counts by status and overdue tasks', async () => {

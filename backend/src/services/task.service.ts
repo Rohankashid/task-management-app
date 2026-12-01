@@ -26,9 +26,31 @@ async function assertAssigneeExists(assigneeId: string): Promise<void> {
   }
 }
 
+const PRIORITY_RANK: Record<string, number> = {
+  LOW: 1,
+  MEDIUM: 2,
+  HIGH: 3,
+  URGENT: 4,
+};
+
 export async function listTasks(query: ListTasksQuery) {
   const { search, status, priority, assigneeId, overdue, sortBy, sortOrder, page, limit } = query;
   const now = new Date();
+
+  if (overdue === true && status === 'COMPLETED') {
+    // Completed tasks cannot be overdue
+    return {
+      data: [],
+      pagination: {
+        page,
+        limit,
+        total: 0,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    };
+  }
 
   const where: Prisma.TaskWhereInput = {};
 
@@ -54,14 +76,7 @@ export async function listTasks(query: ListTasksQuery) {
   if (overdue === true) {
     where.dueDate = { lt: now };
     where.status = status ? status : { not: 'COMPLETED' };
-    if (status === 'COMPLETED') {
-      // Completed tasks cannot be overdue
-      where.id = '__none__';
-    }
   } else if (overdue === false) {
-    where.OR = [
-      ...(where.OR ?? []),
-    ];
     where.AND = [
       {
         OR: [
@@ -75,16 +90,46 @@ export async function listTasks(query: ListTasksQuery) {
 
   const skip = (page - 1) * limit;
 
-  const [items, total] = await prisma.$transaction([
-    prisma.task.findMany({
+  let items: Array<Prisma.TaskGetPayload<{ include: { assignee: { select: typeof assigneeSelect } } }>>;
+  let total: number;
+
+  if (sortBy === 'priority') {
+    const matching = await prisma.task.findMany({
       where,
-      include: { assignee: { select: assigneeSelect } },
-      orderBy: [{ [sortBy]: sortOrder }, { createdAt: 'desc' }],
-      skip,
-      take: limit,
-    }),
-    prisma.task.count({ where }),
-  ]);
+      select: { id: true, priority: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    total = matching.length;
+    matching.sort((a, b) => {
+      const diff = (PRIORITY_RANK[a.priority] ?? 0) - (PRIORITY_RANK[b.priority] ?? 0);
+      if (diff !== 0) return sortOrder === 'asc' ? diff : -diff;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+
+    const pageIds = matching.slice(skip, skip + limit).map((item) => item.id);
+    if (pageIds.length === 0) {
+      items = [];
+    } else {
+      const fetched = await prisma.task.findMany({
+        where: { id: { in: pageIds } },
+        include: { assignee: { select: assigneeSelect } },
+      });
+      const byId = new Map(fetched.map((t) => [t.id, t]));
+      items = pageIds.map((id) => byId.get(id)).filter((t): t is NonNullable<typeof t> => Boolean(t));
+    }
+  } else {
+    [items, total] = await prisma.$transaction([
+      prisma.task.findMany({
+        where,
+        include: { assignee: { select: assigneeSelect } },
+        orderBy: [{ [sortBy]: sortOrder }, { createdAt: 'desc' }],
+        skip,
+        take: limit,
+      }),
+      prisma.task.count({ where }),
+    ]);
+  }
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 

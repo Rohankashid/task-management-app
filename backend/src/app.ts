@@ -10,6 +10,7 @@ import taskRoutes from './routes/task.routes';
 
 export function createApp(): Express {
   const app = express();
+  app.disable('x-powered-by');
 
   app.use(helmet());
   app.use(

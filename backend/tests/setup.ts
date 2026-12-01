@@ -1,10 +1,10 @@
 import { execSync } from 'node:child_process';
-import { beforeAll, afterAll, beforeEach } from 'vitest';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { prisma } from '../src/lib/prisma';
 
 beforeAll(() => {
   execSync('npx prisma db push --force-reset --skip-generate', {
-    env: { ...process.env, DATABASE_URL: 'file:./test.db' },
+    env: { ...process.env },
     stdio: 'pipe',
   });
 });

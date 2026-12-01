@@ -9,6 +9,7 @@ import {
 } from '../types';
 import { toDateInputValue } from '../utils/taskHelpers';
 import { Button } from './ui/button';
+import { DatePicker } from './ui/date-picker';
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog';
-import { Input, Select, Textarea } from './ui/fields';
+import { Input, Textarea } from './ui/fields';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -71,7 +79,7 @@ export function TaskModal({
   const [status, setStatus] = useState<TaskStatus>('TODO');
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
   const [dueDate, setDueDate] = useState('');
-  const [assigneeId, setAssigneeId] = useState('');
+  const [assigneeId, setAssigneeId] = useState('UNASSIGNED');
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -85,14 +93,14 @@ export function TaskModal({
       setStatus(initialTask.status);
       setPriority(initialTask.priority);
       setDueDate(toDateInputValue(initialTask.dueDate));
-      setAssigneeId(initialTask.assigneeId ?? '');
+      setAssigneeId(initialTask.assigneeId ?? 'UNASSIGNED');
     } else {
       setTitle('');
       setDescription('');
       setStatus('TODO');
       setPriority('MEDIUM');
       setDueDate('');
-      setAssigneeId(defaultAssigneeId ?? '');
+      setAssigneeId(defaultAssigneeId || 'UNASSIGNED');
     }
     setErrors({});
     setTouched({});
@@ -123,7 +131,7 @@ export function TaskModal({
         status,
         priority,
         dueDate: dueDate ? new Date(`${dueDate}T17:00:00`).toISOString() : null,
-        assigneeId: assigneeId || null,
+        assigneeId: assigneeId === 'UNASSIGNED' ? null : assigneeId,
       });
       onClose();
     } catch (err) {
@@ -252,13 +260,17 @@ export function TaskModal({
                   Status
                 </label>
                 <Select
-                  id="task-status"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                  onValueChange={(v) => setStatus(v as TaskStatus)}
                 >
-                  <option value="TODO">To Do</option>
-                  <option value="IN_PROGRESS">In Progress</option>
-                  <option value="COMPLETED">Completed</option>
+                  <SelectTrigger id="task-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="TODO">To Do</SelectItem>
+                    <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                    <SelectItem value="COMPLETED">Completed</SelectItem>
+                  </SelectContent>
                 </Select>
               </div>
 
@@ -270,14 +282,18 @@ export function TaskModal({
                   Priority
                 </label>
                 <Select
-                  id="task-priority"
                   value={priority}
-                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                  onValueChange={(v) => setPriority(v as TaskPriority)}
                 >
-                  <option value="LOW">Low</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
-                  <option value="URGENT">Urgent</option>
+                  <SelectTrigger id="task-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LOW">Low</SelectItem>
+                    <SelectItem value="MEDIUM">Medium</SelectItem>
+                    <SelectItem value="HIGH">High</SelectItem>
+                    <SelectItem value="URGENT">Urgent</SelectItem>
+                  </SelectContent>
                 </Select>
               </div>
             </div>
@@ -290,13 +306,16 @@ export function TaskModal({
                 >
                   Due Date
                 </label>
-                <Input
+                <DatePicker
                   id="task-due-date"
-                  type="date"
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  onBlur={() => handleBlur('dueDate')}
-                  aria-invalid={Boolean(errors.dueDate)}
+                  onChange={(val) => {
+                    setDueDate(val);
+                    if (errors.dueDate) {
+                      setErrors((prev) => ({ ...prev, dueDate: undefined }));
+                    }
+                  }}
+                  invalid={Boolean(errors.dueDate)}
                 />
                 {errors.dueDate && (
                   <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
@@ -312,17 +331,18 @@ export function TaskModal({
                 >
                   Assignee
                 </label>
-                <Select
-                  id="task-assignee"
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {members.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name} ({member.role})
-                    </option>
-                  ))}
+                <Select value={assigneeId} onValueChange={setAssigneeId}>
+                  <SelectTrigger id="task-assignee">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
+                    {members.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.name} ({member.role})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </div>
             </div>

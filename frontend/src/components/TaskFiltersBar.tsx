@@ -9,7 +9,14 @@ import {
 } from '../types';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
-import { Input, Select } from './ui/fields';
+import { Input } from './ui/fields';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
 
 interface TaskFiltersBarProps {
   filters: TaskFilters;
@@ -50,48 +57,71 @@ export function TaskFiltersBar({
 
           <div className="lg:col-span-2">
             <Select
-              value={filters.status}
-              onChange={(e) =>
-                onChange({ status: e.target.value as TaskStatus | '', page: 1 })
+              value={filters.status || 'ALL'}
+              onValueChange={(value) =>
+                onChange({
+                  status: value === 'ALL' ? '' : (value as TaskStatus),
+                  page: 1,
+                })
               }
-              aria-label="Filter by status"
             >
-              <option value="">All Statuses</option>
-              <option value="TODO">To Do</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="COMPLETED">Completed</option>
+              <SelectTrigger aria-label="Filter by status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="TODO">To Do</SelectItem>
+                <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                <SelectItem value="COMPLETED">Completed</SelectItem>
+              </SelectContent>
             </Select>
           </div>
 
           <div className="lg:col-span-2">
             <Select
-              value={filters.priority}
-              onChange={(e) =>
-                onChange({ priority: e.target.value as TaskPriority | '', page: 1 })
+              value={filters.priority || 'ALL'}
+              onValueChange={(value) =>
+                onChange({
+                  priority: value === 'ALL' ? '' : (value as TaskPriority),
+                  page: 1,
+                })
               }
-              aria-label="Filter by priority"
             >
-              <option value="">All Priorities</option>
-              <option value="URGENT">Urgent</option>
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
+              <SelectTrigger aria-label="Filter by priority">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Priorities</SelectItem>
+                <SelectItem value="URGENT">Urgent</SelectItem>
+                <SelectItem value="HIGH">High</SelectItem>
+                <SelectItem value="MEDIUM">Medium</SelectItem>
+                <SelectItem value="LOW">Low</SelectItem>
+              </SelectContent>
             </Select>
           </div>
 
           <div className="lg:col-span-2">
             <Select
-              value={filters.assigneeId}
-              onChange={(e) => onChange({ assigneeId: e.target.value, page: 1 })}
-              aria-label="Filter by assignee"
+              value={filters.assigneeId || 'ALL'}
+              onValueChange={(value) =>
+                onChange({
+                  assigneeId: value === 'ALL' ? '' : value,
+                  page: 1,
+                })
+              }
             >
-              <option value="">All Assignees</option>
-              <option value="unassigned">Unassigned</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
+              <SelectTrigger aria-label="Filter by assignee">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Assignees</SelectItem>
+                <SelectItem value="unassigned">Unassigned</SelectItem>
+                {members.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>
+                    {member.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
 
@@ -115,29 +145,35 @@ export function TaskFiltersBar({
             </span>
             <Select
               value={filters.sortBy}
-              onChange={(e) =>
-                onChange({ sortBy: e.target.value as TaskSortField, page: 1 })
+              onValueChange={(value) =>
+                onChange({ sortBy: value as TaskSortField, page: 1 })
               }
-              aria-label="Sort field"
-              className="h-8 w-auto text-xs"
             >
-              <option value="createdAt">Created Date</option>
-              <option value="dueDate">Due Date</option>
-              <option value="priority">Priority</option>
-              <option value="status">Status</option>
-              <option value="title">Title</option>
+              <SelectTrigger aria-label="Sort field" className="h-8 w-36 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="createdAt">Created Date</SelectItem>
+                <SelectItem value="dueDate">Due Date</SelectItem>
+                <SelectItem value="priority">Priority</SelectItem>
+                <SelectItem value="status">Status</SelectItem>
+                <SelectItem value="title">Title</SelectItem>
+              </SelectContent>
             </Select>
 
             <Select
               value={filters.sortOrder}
-              onChange={(e) =>
-                onChange({ sortOrder: e.target.value as SortOrder, page: 1 })
+              onValueChange={(value) =>
+                onChange({ sortOrder: value as SortOrder, page: 1 })
               }
-              aria-label="Sort order"
-              className="h-8 w-auto text-xs"
             >
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
+              <SelectTrigger aria-label="Sort order" className="h-8 w-32 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="desc">Descending</SelectItem>
+                <SelectItem value="asc">Ascending</SelectItem>
+              </SelectContent>
             </Select>
           </div>
 

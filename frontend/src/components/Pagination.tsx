@@ -2,7 +2,13 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PaginationMeta } from '../types';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
-import { Select } from './ui/fields';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
 
 interface PaginationProps {
   pagination: PaginationMeta;
@@ -28,15 +34,18 @@ export function Pagination({
           <span className="font-semibold text-slate-900">{total}</span> tasks
         </span>
         <Select
-          value={limit}
-          onChange={(e) => onLimitChange(Number(e.target.value))}
-          aria-label="Tasks per page"
-          className="h-8 w-auto text-xs"
+          value={String(limit)}
+          onValueChange={(value) => onLimitChange(Number(value))}
         >
-          <option value={5}>5 / page</option>
-          <option value={10}>10 / page</option>
-          <option value={20}>20 / page</option>
-          <option value={50}>50 / page</option>
+          <SelectTrigger aria-label="Tasks per page" className="h-8 w-28 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="5">5 / page</SelectItem>
+            <SelectItem value="10">10 / page</SelectItem>
+            <SelectItem value="20">20 / page</SelectItem>
+            <SelectItem value="50">50 / page</SelectItem>
+          </SelectContent>
         </Select>
       </div>
 

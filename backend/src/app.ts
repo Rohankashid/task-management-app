@@ -5,6 +5,8 @@ import morgan from 'morgan';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import healthRoutes from './routes/health.routes';
+import memberRoutes from './routes/member.routes';
+import taskRoutes from './routes/task.routes';
 
 export function createApp(): Express {
   const app = express();
@@ -23,6 +25,8 @@ export function createApp(): Express {
   }
 
   app.use('/api/health', healthRoutes);
+  app.use('/api/members', memberRoutes);
+  app.use('/api/tasks', taskRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

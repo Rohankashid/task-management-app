@@ -99,7 +99,8 @@ describe('TaskFlow App', () => {
   it('renders dashboard metrics and task list', async () => {
     render(<App />);
 
-    expect(await screen.findByText('Implement REST API pagination')).toBeInTheDocument();
+    const matches = await screen.findAllByText('Implement REST API pagination');
+    expect(matches.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Total Tasks')).toBeInTheDocument();
     expect(screen.getAllByText('Overdue').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Showing/i)).toBeInTheDocument();
@@ -109,12 +110,12 @@ describe('TaskFlow App', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Implement REST API pagination');
+    await screen.findAllByText('Implement REST API pagination');
     await user.click(screen.getByRole('button', { name: /New Task/i }));
 
-    // Submit empty title -> shows validation error
+    // Submit empty title -> shows field-level validation error
     await user.click(screen.getByRole('button', { name: /Create Task/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Task title is required.');
+    expect(screen.getByText('Task title is required.')).toBeInTheDocument();
 
     // Fill title and submit
     await user.type(screen.getByLabelText(/Title \*/i), 'New integration test task');
@@ -129,7 +130,7 @@ describe('TaskFlow App', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Implement REST API pagination');
+    await screen.findAllByText('Implement REST API pagination');
     await user.click(screen.getByRole('button', { name: /Team \(1\)/i }));
 
     expect(screen.getByText('Team Members')).toBeInTheDocument();

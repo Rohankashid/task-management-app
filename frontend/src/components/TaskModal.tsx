@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { ApiError } from '../api/client';
 import {
   Task,
   TaskFormPayload,
@@ -8,6 +8,16 @@ import {
   TeamMemberWithStats,
 } from '../types';
 import { toDateInputValue } from '../utils/taskHelpers';
+import { Button } from './ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
+import { Input, Select, Textarea } from './ui/fields';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -16,6 +26,36 @@ interface TaskModalProps {
   members: TeamMemberWithStats[];
   onClose: () => void;
   onSubmit: (payload: TaskFormPayload) => Promise<void>;
+}
+
+type FieldErrors = Partial<Record<'title' | 'description' | 'dueDate' | 'form', string>>;
+
+function validateFields(values: {
+  title: string;
+  description: string;
+  dueDate: string;
+}): FieldErrors {
+  const errors: FieldErrors = {};
+  const trimmedTitle = values.title.trim();
+
+  if (!trimmedTitle) {
+    errors.title = 'Task title is required.';
+  } else if (trimmedTitle.length > 200) {
+    errors.title = 'Title must be at most 200 characters.';
+  }
+
+  if (values.description.trim().length > 5000) {
+    errors.description = 'Description must be at most 5000 characters.';
+  }
+
+  if (values.dueDate) {
+    const parsed = new Date(`${values.dueDate}T17:00:00`);
+    if (Number.isNaN(parsed.getTime())) {
+      errors.dueDate = 'Please enter a valid due date.';
+    }
+  }
+
+  return errors;
 }
 
 export function TaskModal({
@@ -32,7 +72,9 @@ export function TaskModal({
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
   const [dueDate, setDueDate] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
-  const [error, setError] = useState<string | null>(null);
+
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -52,28 +94,31 @@ export function TaskModal({
       setDueDate('');
       setAssigneeId(defaultAssigneeId ?? '');
     }
-    setError(null);
+    setErrors({});
+    setTouched({});
   }, [isOpen, initialTask, defaultAssigneeId]);
 
-  if (!isOpen) return null;
+  function handleBlur(field: 'title' | 'description' | 'dueDate') {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+    const nextErrors = validateFields({ title, description, dueDate });
+    setErrors((prev) => ({ ...prev, [field]: nextErrors[field] }));
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      setError('Task title is required.');
-      return;
-    }
-    if (trimmedTitle.length > 200) {
-      setError('Task title must be at most 200 characters.');
+    setTouched({ title: true, description: true, dueDate: true });
+
+    const validationErrors = validateFields({ title, description, dueDate });
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
       return;
     }
 
-    setError(null);
+    setErrors({});
     setSubmitting(true);
     try {
       await onSubmit({
-        title: trimmedTitle,
+        title: title.trim(),
         description: description.trim(),
         status,
         priority,
@@ -82,178 +127,217 @@ export function TaskModal({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save task');
+      if (err instanceof ApiError && Array.isArray(err.details)) {
+        const mapped: FieldErrors = {};
+        for (const item of err.details as Array<{ path?: string; message?: string }>) {
+          if (item.path === 'title' || item.path === 'description' || item.path === 'dueDate') {
+            mapped[item.path] = item.message || err.message;
+          } else if (item.message) {
+            mapped.form = item.message;
+          }
+        }
+        setErrors(Object.keys(mapped).length > 0 ? mapped : { form: err.message });
+      } else {
+        setErrors({
+          form: err instanceof Error ? err.message : 'Failed to save task',
+        });
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="task-modal-title"
-    >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h2 id="task-modal-title" className="text-lg font-semibold text-slate-900">
-            {initialTask ? 'Edit Task' : 'Create New Task'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{initialTask ? 'Edit Task' : 'Create New Task'}</DialogTitle>
+          <DialogDescription>
+            {initialTask
+              ? 'Update task details, status, priority, or assignee.'
+              : 'Add a new task and assign it to a team member.'}
+          </DialogDescription>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-            >
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="task-title"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
-            >
-              Title *
-            </label>
-            <input
-              id="task-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Implement server-side pagination"
-              maxLength={200}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="task-description"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
-            >
-              Description
-            </label>
-            <textarea
-              id="task-description"
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Add acceptance criteria, context, or links..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="task-status"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="space-y-4 px-6 py-5">
+            {errors.form && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
               >
-                Status
-              </label>
-              <select
-                id="task-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              >
-                <option value="TODO">To Do</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="COMPLETED">Completed</option>
-              </select>
-            </div>
+                {errors.form}
+              </div>
+            )}
 
             <div>
-              <label
-                htmlFor="task-priority"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
-              >
-                Priority
-              </label>
-              <select
-                id="task-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              >
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-                <option value="URGENT">Urgent</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="task-due-date"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
-              >
-                Due Date
-              </label>
-              <input
-                id="task-due-date"
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="task-title"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Title *
+                </label>
+                <span className="text-[11px] tabular-nums text-slate-400">
+                  {title.trim().length}/200
+                </span>
+              </div>
+              <Input
+                id="task-title"
+                type="text"
+                value={title}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTitle(val);
+                  if (touched.title) {
+                    const next = validateFields({ title: val, description, dueDate });
+                    setErrors((prev) => ({ ...prev, title: next.title }));
+                  }
+                }}
+                onBlur={() => handleBlur('title')}
+                aria-invalid={Boolean(errors.title)}
+                aria-describedby={errors.title ? 'task-title-error' : undefined}
+                placeholder="e.g., Implement server-side pagination"
+                maxLength={200}
               />
+              {errors.title && (
+                <p id="task-title-error" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                  {errors.title}
+                </p>
+              )}
             </div>
 
             <div>
-              <label
-                htmlFor="task-assignee"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
-              >
-                Assignee
-              </label>
-              <select
-                id="task-assignee"
-                value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              >
-                <option value="">Unassigned</option>
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name} ({member.role})
-                  </option>
-                ))}
-              </select>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="task-description"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Description
+                </label>
+                <span className="text-[11px] tabular-nums text-slate-400">
+                  {description.trim().length}/5000
+                </span>
+              </div>
+              <Textarea
+                id="task-description"
+                rows={3}
+                value={description}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDescription(val);
+                  if (touched.description) {
+                    const next = validateFields({ title, description: val, dueDate });
+                    setErrors((prev) => ({ ...prev, description: next.description }));
+                  }
+                }}
+                onBlur={() => handleBlur('description')}
+                aria-invalid={Boolean(errors.description)}
+                aria-describedby={errors.description ? 'task-desc-error' : undefined}
+                placeholder="Add acceptance criteria, context, or links..."
+              />
+              {errors.description && (
+                <p id="task-desc-error" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                  {errors.description}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="task-status"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Status
+                </label>
+                <Select
+                  id="task-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                >
+                  <option value="TODO">To Do</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="COMPLETED">Completed</option>
+                </Select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="task-priority"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Priority
+                </label>
+                <Select
+                  id="task-priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                >
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="URGENT">Urgent</option>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="task-due-date"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Due Date
+                </label>
+                <Input
+                  id="task-due-date"
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  onBlur={() => handleBlur('dueDate')}
+                  aria-invalid={Boolean(errors.dueDate)}
+                />
+                {errors.dueDate && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {errors.dueDate}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="task-assignee"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Assignee
+                </label>
+                <Select
+                  id="task-assignee"
+                  value={assigneeId}
+                  onChange={(e) => setAssigneeId(e.target.value)}
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name} ({member.role})
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" disabled={submitting}>
               {submitting ? 'Saving...' : initialTask ? 'Save Changes' : 'Create Task'}
-            </button>
-          </div>
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

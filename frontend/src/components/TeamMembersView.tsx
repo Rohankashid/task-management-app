@@ -1,13 +1,39 @@
-import { FormEvent, useState } from 'react';
 import { Plus, UserPlus } from 'lucide-react';
+import { FormEvent, useState } from 'react';
+import { ApiError } from '../api/client';
 import { TeamMemberWithStats } from '../types';
 import { Avatar } from './Badges';
+import { Button } from './ui/button';
+import { Card } from './ui/card';
+import { Input } from './ui/fields';
 
 interface TeamMembersViewProps {
   members: TeamMemberWithStats[];
   onFilterByMember: (memberId: string) => void;
   onAssignNewTask: (memberId: string) => void;
   onCreateMember: (payload: { name: string; email: string; role: string }) => Promise<void>;
+}
+
+type MemberErrors = Partial<Record<'name' | 'email' | 'role' | 'form', string>>;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateMember(values: {
+  name: string;
+  email: string;
+  role: string;
+}): MemberErrors {
+  const errors: MemberErrors = {};
+  if (values.name.trim().length < 2) {
+    errors.name = 'Name must be at least 2 characters.';
+  }
+  if (!EMAIL_REGEX.test(values.email.trim())) {
+    errors.email = 'Please enter a valid email address.';
+  }
+  if (values.role.trim().length < 2) {
+    errors.role = 'Role must be at least 2 characters.';
+  }
+  return errors;
 }
 
 export function TeamMembersView({
@@ -20,21 +46,23 @@ export function TeamMembersView({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<MemberErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !role.trim()) {
-      setError('Name, email, and role are required.');
+    const nextErrors = validateMember({ name, email, role });
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       return;
     }
-    setError(null);
+
+    setErrors({});
     setSubmitting(true);
     try {
       await onCreateMember({
         name: name.trim(),
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         role: role.trim(),
       });
       setName('');
@@ -42,7 +70,13 @@ export function TeamMembersView({
       setRole('');
       setShowAddForm(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add team member');
+      if (err instanceof ApiError && err.status === 409) {
+        setErrors({ email: err.message });
+      } else {
+        setErrors({
+          form: err instanceof Error ? err.message : 'Failed to add team member',
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -58,91 +92,113 @@ export function TeamMembersView({
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
-          onClick={() => setShowAddForm((prev) => !prev)}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50"
+          variant="outline"
+          onClick={() => {
+            setShowAddForm((prev) => !prev);
+            setErrors({});
+          }}
         >
           <UserPlus className="h-4 w-4 text-indigo-600" />
           {showAddForm ? 'Close Form' : 'Add Team Member'}
-        </button>
+        </Button>
       </div>
 
       {showAddForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
-        >
-          <h3 className="mb-3 text-sm font-semibold text-slate-900">New Team Member</h3>
-          {error && (
-            <div
-              role="alert"
-              className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-            >
-              {error}
+        <Card className="p-5">
+          <form onSubmit={handleSubmit} noValidate>
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">New Team Member</h3>
+            {errors.form && (
+              <div
+                role="alert"
+                className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+              >
+                {errors.form}
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <Input
+                  type="text"
+                  placeholder="Full name"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.name)}
+                />
+                {errors.name && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.name}</p>
+                )}
+              </div>
+
+              <div>
+                <Input
+                  type="email"
+                  placeholder="Email address"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errors.email) setErrors((p) => ({ ...p, email: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.email)}
+                />
+                {errors.email && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.email}</p>
+                )}
+              </div>
+
+              <div>
+                <Input
+                  type="text"
+                  placeholder="Role (e.g., Backend Engineer)"
+                  value={role}
+                  onChange={(e) => {
+                    setRole(e.target.value);
+                    if (errors.role) setErrors((p) => ({ ...p, role: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.role)}
+                />
+                {errors.role && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{errors.role}</p>
+                )}
+              </div>
             </div>
-          )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              type="text"
-              placeholder="Full name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
-            <input
-              type="email"
-              placeholder="Email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
-            <input
-              type="text"
-              placeholder="Role (e.g., Backend Engineer)"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div className="mt-4 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAddForm(false)}
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
-              {submitting ? 'Adding...' : 'Add Member'}
-            </button>
-          </div>
-        </form>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowAddForm(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? 'Adding...' : 'Add Member'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {members.map((member) => (
-          <div
+          <Card
             key={member.id}
-            className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm"
+            className="flex flex-col justify-between p-5 transition-shadow hover:shadow-sm"
           >
             <div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <Avatar name={member.name} color={member.avatarColor} size="md" />
-                  <div>
-                    <h3 className="font-semibold text-slate-900">{member.name}</h3>
-                    <p className="text-xs text-slate-500">{member.role}</p>
-                    <p className="text-xs text-slate-400">{member.email}</p>
-                  </div>
+              <div className="flex items-center gap-3">
+                <Avatar name={member.name} color={member.avatarColor} size="md" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate font-semibold text-slate-900">{member.name}</h3>
+                  <p className="truncate text-xs text-slate-500">{member.role}</p>
+                  <p className="truncate text-xs text-slate-400">{member.email}</p>
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-3 text-center">
+              <div className="mt-4 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-3 text-center tabular-nums">
                 <div>
                   <div className="text-base font-bold text-slate-900">
                     {member.stats.todoCount}
@@ -178,20 +234,21 @@ export function TeamMembersView({
               <button
                 type="button"
                 onClick={() => onFilterByMember(member.id)}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                className="cursor-pointer text-xs font-semibold text-indigo-600 hover:text-indigo-700"
               >
                 View {member.stats.totalTasks} tasks →
               </button>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => onAssignNewTask(member.id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Assign Task
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         ))}
       </div>
     </section>

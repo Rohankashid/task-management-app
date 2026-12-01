@@ -37,18 +37,11 @@ export function DashboardSummary({
 }: DashboardSummaryProps) {
   if (loading && !stats) {
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white p-4"
-            />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="h-44 animate-pulse rounded-xl border border-slate-200 bg-white" />
-          <div className="h-44 animate-pulse rounded-xl border border-slate-200 bg-white" />
+      <div className="space-y-3">
+        <div className="h-20 animate-pulse rounded-lg border border-zinc-200 bg-white" />
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <div className="h-36 animate-pulse rounded-lg border border-zinc-200 bg-white" />
+          <div className="h-36 animate-pulse rounded-lg border border-zinc-200 bg-white" />
         </div>
       </div>
     );
@@ -61,13 +54,18 @@ export function DashboardSummary({
       ? Math.round((stats.countsByStatus.COMPLETED / stats.total) * 100)
       : 0;
 
+  const maxMemberTasks = Math.max(
+    1,
+    ...stats.teamWorkload.map((m) => m.totalCount),
+  );
+
   const cards = [
     {
       label: 'Total Tasks',
       value: stats.total,
       sub: `${completionPct}% done`,
       icon: Layers,
-      accent: 'text-indigo-600 bg-indigo-50',
+      iconColor: 'text-zinc-500',
       active: !activeStatus && !activeOverdue && !activeAssigneeId,
       onClick: () => {
         onFilterStatus('');
@@ -80,7 +78,7 @@ export function DashboardSummary({
       value: stats.countsByStatus.TODO,
       sub: `${stats.unassignedCount} unassigned`,
       icon: ListTodo,
-      accent: 'text-slate-600 bg-slate-100',
+      iconColor: 'text-zinc-500',
       active: activeStatus === 'TODO' && !activeOverdue,
       onClick: () => {
         onFilterOverdue(false);
@@ -92,7 +90,7 @@ export function DashboardSummary({
       value: stats.countsByStatus.IN_PROGRESS,
       sub: `${stats.dueSoonCount} due soon`,
       icon: Clock,
-      accent: 'text-blue-600 bg-blue-50',
+      iconColor: 'text-sky-600',
       active: activeStatus === 'IN_PROGRESS' && !activeOverdue,
       onClick: () => {
         onFilterOverdue(false);
@@ -104,7 +102,7 @@ export function DashboardSummary({
       value: stats.countsByStatus.COMPLETED,
       sub: `${completionPct}% rate`,
       icon: CheckCircle2,
-      accent: 'text-emerald-600 bg-emerald-50',
+      iconColor: 'text-emerald-600',
       active: activeStatus === 'COMPLETED' && !activeOverdue,
       onClick: () => {
         onFilterOverdue(false);
@@ -116,7 +114,7 @@ export function DashboardSummary({
       value: stats.overdueCount,
       sub: stats.overdueCount > 0 ? 'Needs attention' : 'On track',
       icon: AlertTriangle,
-      accent: 'text-rose-600 bg-rose-50',
+      iconColor: stats.overdueCount > 0 ? 'text-rose-600' : 'text-zinc-400',
       active: activeOverdue,
       highlightDanger: stats.overdueCount > 0,
       onClick: () => {
@@ -127,8 +125,9 @@ export function DashboardSummary({
   ];
 
   return (
-    <section aria-label="Dashboard summary" className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <section aria-label="Dashboard summary" className="space-y-3">
+      {/* Unified Metric Strip */}
+      <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-zinc-200 bg-white sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-zinc-200">
         {cards.map((card, index) => {
           const Icon = card.icon;
           const isLastOnMobile = index === 4;
@@ -138,29 +137,31 @@ export function DashboardSummary({
               type="button"
               onClick={card.onClick}
               className={cn(
-                'group flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all hover:shadow-sm',
+                'relative flex cursor-pointer flex-col justify-between border-b border-zinc-100 px-4 py-3 text-left transition-colors hover:bg-zinc-50/90 lg:border-b-0',
                 isLastOnMobile && 'col-span-2 sm:col-span-1',
-                card.active
-                  ? 'border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-500/20'
-                  : 'border-slate-200 bg-white hover:border-slate-300',
+                card.active && 'bg-zinc-50/90',
               )}
             >
+              {card.active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-0.5 bg-zinc-900"
+                />
+              )}
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">{card.label}</span>
-                <span className={cn('rounded-lg p-1.5', card.accent)}>
-                  <Icon className="h-4 w-4" />
-                </span>
+                <span className="text-xs font-medium text-zinc-500">{card.label}</span>
+                <Icon className={cn('h-3.5 w-3.5', card.iconColor)} />
               </div>
-              <div className="mt-3 flex w-full items-baseline justify-between gap-2">
+              <div className="mt-1.5 flex w-full items-baseline justify-between gap-2">
                 <span
                   className={cn(
-                    'text-2xl font-bold tracking-tight tabular-nums',
-                    card.highlightDanger ? 'text-rose-600' : 'text-slate-900',
+                    'text-xl font-semibold tracking-tight tabular-nums',
+                    card.highlightDanger ? 'text-rose-600' : 'text-zinc-900',
                   )}
                 >
                   {card.value}
                 </span>
-                <span className="truncate text-[11px] font-medium text-slate-400">
+                <span className="truncate text-[11px] text-zinc-400">
                   {card.sub}
                 </span>
               </div>
@@ -169,12 +170,12 @@ export function DashboardSummary({
         })}
       </div>
 
-      {/* Insights Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* Compact Insights Row */}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-zinc-100">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-rose-500" />
+              <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
               <CardTitle>Overdue Tasks</CardTitle>
             </div>
             {stats.overdueCount > 0 && (
@@ -184,31 +185,31 @@ export function DashboardSummary({
                   onFilterStatus('');
                   onFilterOverdue(true);
                 }}
-                className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                className="cursor-pointer text-xs font-medium text-zinc-600 hover:text-zinc-900"
               >
-                View all ({stats.overdueCount})
+                Filter all ({stats.overdueCount})
               </button>
             )}
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-2">
             {stats.recentOverdueTasks.length === 0 ? (
-              <div className="flex h-28 items-center justify-center rounded-lg bg-slate-50 text-xs font-medium text-slate-500">
-                No overdue tasks right now. Great job!
-              </div>
+              <p className="py-4 text-center text-xs text-zinc-500">
+                No overdue tasks right now.
+              </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-zinc-100">
                 {stats.recentOverdueTasks.slice(0, 4).map((task) => (
                   <li key={task.id}>
                     <button
                       type="button"
                       onClick={() => onViewTask(task)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1.5 py-2 text-left transition-colors hover:bg-zinc-50"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-900">
+                        <p className="truncate text-[13px] font-medium text-zinc-900">
                           {task.title}
                         </p>
-                        <p className="mt-0.5 text-xs text-rose-600">
+                        <p className="text-[11px] text-rose-600">
                           Due {formatDate(task.dueDate)}
                         </p>
                       </div>
@@ -220,7 +221,7 @@ export function DashboardSummary({
                             color={task.assignee.avatarColor}
                           />
                         )}
-                        <ChevronRight className="h-4 w-4 text-slate-300" />
+                        <ChevronRight className="h-3.5 w-3.5 text-zinc-300" />
                       </div>
                     </button>
                   </li>
@@ -231,22 +232,27 @@ export function DashboardSummary({
         </Card>
 
         <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-zinc-100">
             <CardTitle>Team Workload</CardTitle>
-            <span className="text-xs text-slate-400">Click member to filter</span>
+            <span className="text-[11px] text-zinc-400">
+              {activeAssigneeId ? 'Click again to clear' : 'Click to filter'}
+            </span>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-2.5">
             {stats.teamWorkload.length === 0 ? (
-              <div className="flex h-28 items-center justify-center rounded-lg bg-slate-50 text-xs text-slate-500">
+              <p className="py-4 text-center text-xs text-zinc-500">
                 No team members yet.
-              </div>
+              </p>
             ) : (
-              <ul className="space-y-2.5">
+              <ul className="space-y-1.5">
                 {stats.teamWorkload.slice(0, 5).map((member) => {
                   const isSelected = activeAssigneeId === member.id;
-                  const total = Math.max(member.totalCount, 1);
-                  const activePct = Math.round((member.activeCount / total) * 100);
-                  const donePct = Math.round((member.completedCount / total) * 100);
+                  const activeWidth = Math.round(
+                    (member.activeCount / maxMemberTasks) * 100,
+                  );
+                  const doneWidth = Math.round(
+                    (member.completedCount / maxMemberTasks) * 100,
+                  );
 
                   return (
                     <li key={member.id}>
@@ -256,21 +262,22 @@ export function DashboardSummary({
                           onFilterAssignee(isSelected ? '' : member.id)
                         }
                         className={cn(
-                          'w-full cursor-pointer rounded-lg px-2 py-1.5 text-left transition-colors',
+                          'w-full cursor-pointer rounded-md px-2 py-1.5 text-left transition-colors',
                           isSelected
-                            ? 'bg-indigo-50 ring-1 ring-indigo-300'
-                            : 'hover:bg-slate-50',
+                            ? 'bg-zinc-100 ring-1 ring-zinc-300'
+                            : 'hover:bg-zinc-50',
                         )}
                       >
                         <div className="mb-1 flex items-center justify-between gap-2 text-xs">
                           <div className="flex min-w-0 items-center gap-2">
                             <Avatar name={member.name} color={member.avatarColor} />
-                            <span className="truncate font-medium text-slate-900">
+                            <span className="truncate font-medium text-zinc-900">
                               {member.name}
                             </span>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2 tabular-nums text-slate-500">
+                          <div className="flex shrink-0 items-center gap-2 text-[11px] tabular-nums text-zinc-500">
                             <span>{member.activeCount} active</span>
+                            <span>• {member.completedCount} done</span>
                             {member.overdueCount > 0 && (
                               <span className="font-semibold text-rose-600">
                                 • {member.overdueCount} overdue
@@ -278,14 +285,14 @@ export function DashboardSummary({
                             )}
                           </div>
                         </div>
-                        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div className="flex h-1 w-full overflow-hidden rounded-full bg-zinc-100">
                           <div
-                            className="bg-indigo-500 transition-all"
-                            style={{ width: `${activePct}%` }}
+                            className="bg-zinc-700 transition-all"
+                            style={{ width: `${activeWidth}%` }}
                           />
                           <div
                             className="bg-emerald-500 transition-all"
-                            style={{ width: `${donePct}%` }}
+                            style={{ width: `${doneWidth}%` }}
                           />
                         </div>
                       </button>

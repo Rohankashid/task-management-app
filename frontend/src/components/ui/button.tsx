@@ -3,22 +3,22 @@ import * as React from 'react';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-indigo-600 text-white shadow-xs hover:bg-indigo-700',
-        destructive: 'bg-rose-600 text-white shadow-xs hover:bg-rose-700',
+        default: 'bg-zinc-900 text-white shadow-2xs hover:bg-zinc-800',
+        destructive: 'bg-rose-600 text-white shadow-2xs hover:bg-rose-700',
         outline:
-          'border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900',
-        secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200',
-        ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+          'border border-zinc-200 bg-white text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-zinc-900',
+        secondary: 'bg-zinc-100 text-zinc-900 hover:bg-zinc-200/80',
+        ghost: 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-10 rounded-lg px-5',
-        icon: 'h-8 w-8 p-0',
+        default: 'h-8 px-3.5 text-[13px]',
+        sm: 'h-7 rounded-md px-2.5 text-xs',
+        lg: 'h-9 rounded-lg px-4 text-sm',
+        icon: 'h-7 w-7 p-0',
       },
     },
     defaultVariants: {

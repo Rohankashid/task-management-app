@@ -48,25 +48,20 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-zinc-50/70">
       <Toaster position="bottom-right" richColors closeButton />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-zinc-200/90 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4 sm:gap-6">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-                <CheckSquare className="h-5 w-5" />
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white">
+                <CheckSquare className="h-4 w-4" />
               </div>
-              <div>
-                <h1 className="text-base font-bold tracking-tight text-slate-900">
-                  TaskFlow
-                </h1>
-                <p className="hidden text-xs text-slate-500 sm:block">
-                  Team Task Management
-                </p>
-              </div>
+              <span className="text-sm font-semibold tracking-tight text-zinc-900">
+                TaskFlow
+              </span>
             </div>
 
             <nav className="flex items-center gap-1" aria-label="Primary navigation">
@@ -74,10 +69,10 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab('tasks')}
                 className={cn(
-                  'cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm',
+                  'cursor-pointer rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
                   activeTab === 'tasks'
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                    ? 'bg-zinc-100 text-zinc-900'
+                    : 'text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900',
                 )}
               >
                 Dashboard & Tasks
@@ -86,27 +81,27 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab('team')}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm',
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
                   activeTab === 'team'
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                    ? 'bg-zinc-100 text-zinc-900'
+                    : 'text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900',
                 )}
               >
-                <Users className="h-4 w-4" />
+                <Users className="h-3.5 w-3.5" />
                 <span>Team ({members.length})</span>
               </button>
             </nav>
           </div>
 
           <Button type="button" onClick={() => handleOpenCreateModal()}>
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             <span>New Task</span>
           </Button>
         </div>
       </header>
 
       {/* Main content */}
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
         {activeTab === 'tasks' ? (
           <>
             <DashboardSummary
